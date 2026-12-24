@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سوالف غُرَب - دردشة عراقية</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef2f8;--card:#fff;--ink:#14213d;--mine:#dbe7ff}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1530;--card:#15224a;--ink:#eef2ff;--mine:#24408a}}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-family:Tahoma,sans-serif}
+header{background:#17418f;color:#fff;padding:12px;display:flex;justify-content:space-between;align-items:center;border-bottom:4px solid #e0a526}
+h1{margin:0;font-size:1.3rem}
+main{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+p{margin:0;padding:8px 12px;border-radius:10px;background:var(--card);max-width:80%;align-self:flex-start;overflow-wrap:anywhere;white-space:pre-wrap}
+p.me{background:var(--mine);align-self:flex-end}p.sys{align-self:center;background:none;opacity:.75;text-align:center}
+#typing{height:1.4em;padding:0 12px;font-size:.8rem}
+footer{display:flex;gap:6px;padding:8px}
+button,input{font:inherit;border-radius:8px;border:1px solid #17418f;padding:10px}
+button{background:#17418f;color:#fff;cursor:pointer}button:disabled{opacity:.4}
+input{flex:1;min-width:0;background:var(--card);color:var(--ink)}
+#report{background:#a32929;border-color:#a32929;padding:6px 10px}
+#gate{position:fixed;inset:0;background:var(--bg);display:grid;place-content:center;gap:14px;padding:24px;text-align:center}
+#gate[hidden]{display:none}
+</style>
+</head>
+<body>
+<header><h1>سوالف غُرَب</h1><span id="online"></span><button id="report" disabled>إبلاغ</button></header>
+<main id="log" aria-live="polite"></main>
+<div id="typing"></div>
+<footer>
+<button id="skip">سكب</button>
+<input id="text" maxlength="500" placeholder="اكتب رسالتك…" autocomplete="off" disabled>
+<button id="send" disabled>دز</button>
+</footer>
+<div id="gate">
+<h2>دردشة عشوائية بين شخصين</h2>
+<div>للبالغين 18 سنة فما فوق. لا تنطي اسمك أو رقمك أو صورك لأي غريب.<br>الإساءة والتحرش سببها حظر.</div>
+<button id="start">عمري 18 أو أكثر، ابدأ</button>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let ws,timer,typingSent=0;
+function add(t,c){const p=document.createElement('p');p.textContent=t;p.className=c||'';$('log').append(p);$('log').scrollTop=$('log').scrollHeight}
+function chatting(on){$('text').disabled=$('send').disabled=$('report').disabled=!on;$('typing').textContent=''}
+function out(o){if(ws.readyState===1)ws.send(JSON.stringify(o))}
+function connect(){
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
+  ws.onopen=()=>out({type:'find'});
+  ws.onclose=()=>{chatting(false);add('انقطع الاتصال. اضغط سكب حتى ترجع.','sys')};
+  ws.onmessage=e=>{
+    const m=JSON.parse(e.data);
+    if(m.type==='online')$('online').textContent='المتصلين: '+m.n;
+    if(m.type==='waiting'){$('log').replaceChildren();chatting(false);add('دا ندورلك على شخص…','sys')}
+    if(m.type==='matched'){$('log').replaceChildren();chatting(true);add('لكينا شخص، سلّم عليه 👋','sys');$('text').focus()}
+    if(m.type==='left'){chatting(false);add('الطرف الثاني طلع. اضغط سكب لشخص جديد.','sys')}
+    if(m.type==='msg'){$('typing').textContent='';add(m.text)}
+    if(m.type==='typing'){$('typing').textContent='دا يكتب…';clearTimeout(timer);timer=setTimeout(()=>$('typing').textContent='',1500)}
+  };
+}
+function sendMsg(){const t=$('text').value.trim();if(!t||$('send').disabled)return;out({type:'msg',text:t});add(t,'me');$('text').value=''}
+$('start').onclick=()=>{$('gate').hidden=true;connect()};
+$('skip').onclick=()=>{if(ws.readyState===1)out({type:'find'});else if(ws.readyState===3)connect()};
+$('report').onclick=()=>{out({type:'report'})};
+$('send').onclick=sendMsg;
+$('text').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)sendMsg()};
+$('text').oninput=()=>{if(Date.now()-typingSent>1000){typingSent=Date.now();out({type:'typing'})}};
+</script>
+</body>
+</html>
